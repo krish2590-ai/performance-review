@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PerfView — Performance Management</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0d0d14;
+      --sidebar: #090910;
+      --card: #13131f;
+      --card2: #1a1a2a;
+      --card3: #1f1f32;
+      --accent: #6c63ff;
+      --accent-light: rgba(108,99,255,0.12);
+      --green: #10b981;
+      --green-light: rgba(16,185,129,0.12);
+      --yellow: #f59e0b;
+      --yellow-light: rgba(245,158,11,0.12);
+      --red: #ef4444;
+      --red-light: rgba(239,68,68,0.12);
+      --blue: #3b82f6;
+      --blue-light: rgba(59,130,246,0.12);
+      --text: #e8e8f0;
+      --text2: #9999b8;
+      --border: rgba(255,255,255,0.06);
+      --border2: rgba(255,255,255,0.1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; font-size: 14px; }
+
+    /* SIDEBAR */
+    .sidebar { width: 220px; background: var(--sidebar); border-right: 1px solid var(--border); height: 100vh; position: fixed; left: 0; top: 0; display: flex; flex-direction: column; padding: 0; z-index: 10; flex-shrink: 0; }
+    .sidebar-logo { padding: 20px 20px 16px; border-bottom: 1px solid var(--border); }
+    .sidebar-logo h1 { font-size: 17px; font-weight: 700; color: var(--text); letter-spacing: -0.3px; }
+    .sidebar-logo p { font-size: 11px; color: var(--text2); margin-top: 2px; }
+    .logo-dot { display: inline-block; width: 8px; height: 8px; background: var(--accent); border-radius: 50%; margin-right: 8px; }
+    .nav { padding: 12px 10px; flex: 1; }
+    .nav-label { font-size: 10px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; padding: 0 10px; margin-bottom: 6px; margin-top: 12px; }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text2); transition: all 0.15s; margin-bottom: 2px; border: none; background: none; width: 100%; text-align: left; }
+    .nav-item:hover { background: var(--card2); color: var(--text); }
+    .nav-item.active { background: var(--accent-light); color: var(--accent); }
+    .nav-item .nav-icon { font-size: 15px; width: 18px; }
+    .sidebar-footer { padding: 16px 20px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text2); }
+
+    /* MAIN */
+    .main { margin-left: 220px; flex: 1; min-height: 100vh; }
+    .topbar { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--bg); position: sticky; top: 0; z-index: 5; }
+    .topbar-title { font-size: 16px; font-weight: 600; }
+    .topbar-sub { font-size: 12px; color: var(--text2); margin-top: 1px; }
+    .topbar-right { display: flex; gap: 8px; }
+    .btn { padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; font-family: 'Inter', sans-serif; transition: all 0.15s; }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-primary:hover { background: #7c75ff; box-shadow: 0 4px 12px rgba(108,99,255,0.35); }
+    .btn-outline { background: var(--card2); border: 1px solid var(--border2); color: var(--text); }
+    .btn-outline:hover { background: var(--card3); }
+
+    .content { padding: 24px; }
+
+    /* SECTIONS */
+    .section { display: none; animation: fadeIn 0.25s ease; }
+    .section.active { display: block; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+    /* KPI CARDS */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+    @media(max-width:900px) { .kpi-grid { grid-template-columns: 1fr 1fr; } }
+    .kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; display: flex; align-items: flex-start; gap: 14px; }
+    .kpi-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+    .kpi-num { font-size: 26px; font-weight: 700; line-height: 1; letter-spacing: -0.5px; }
+    .kpi-label { font-size: 12px; color: var(--text2); margin-top: 3px; }
+    .kpi-change { font-size: 11px; margin-top: 4px; font-weight: 500; }
+
+    /* CHART GRID */
+    .chart-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+    @media(max-width:900px) { .chart-grid { grid-template-columns: 1fr; } }
+    .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .chart-card.wide { grid-column: span 2; }
+    .chart-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .chart-sub { font-size: 11px; color: var(--text2); margin-bottom: 16px; }
+    .chart-wrap { position: relative; }
+
+    /* TABLE */
+    .table-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 20px; }
+    .table-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .table-title { font-size: 13px; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; }
+    th { padding: 11px 16px; text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text2); border-bottom: 1px solid var(--border); background: var(--card2); }
+    td { padding: 13px 16px; font-size: 13px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--card2); }
+    .emp-cell { display: flex; align-items: center; gap: 10px; }
+    .avatar { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+    .emp-cell-name { font-weight: 500; font-size: 13px; }
+    .emp-cell-role { font-size: 11px; color: var(--text2); margin-top: 1px; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    .badge-excellent { background: var(--green-light); color: var(--green); }
+    .badge-good { background: var(--blue-light); color: var(--blue); }
+    .badge-average { background: var(--yellow-light); color: var(--yellow); }
+    .badge-poor { background: var(--red-light); color: var(--red); }
+    .score-pill { display: inline-block; font-size: 13px; font-weight: 700; }
+    .mini-bar { height: 4px; background: var(--card3); border-radius: 4px; overflow: hidden; width: 80px; }
+    .mini-bar-fill { height: 100%; border-radius: 4px; }
+    .action-btn { background: none; border: 1px solid var(--border2); color: var(--text2); padding: 4px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.15s; }
+    .action-btn:hover { background: var(--card3); color: var(--text); }
+    .action-btn.del:hover { border-color: var(--red); color: var(--red); background: var(--red-light); }
+
+    /* FORM */
+    .form-layout { display: grid; grid-template-columns: 1fr 380px; gap: 16px; align-items: start; }
+    @media(max-width:900px) { .form-layout { grid-template-columns: 1fr; } }
+    .form-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
+    .form-card h2 { font-size: 15px; font-weight: 600; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .form-group label { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+    .form-group input, .form-group select, .form-group textarea { background: var(--card2); border: 1px solid var(--border2); border-radius: 8px; padding: 9px 12px; color: var(--text); font-size: 13px; font-family: 'Inter', sans-serif; outline: none; transition: border-color 0.15s; }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--accent); }
+    .form-group textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+    .form-group select option { background: #1a1a2a; }
+    .section-divider { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; padding: 14px 0 10px; border-top: 1px solid var(--border); margin-top: 4px; }
+
+    /* RATING ROWS */
+    .rating-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; background: var(--card2); margin-bottom: 8px; border: 1px solid var(--border); }
+    .rating-item:hover { border-color: var(--border2); }
+    .rating-label { flex: 1; }
+    .rating-label span { font-size: 13px; font-weight: 500; display: block; }
+    .rating-label small { font-size: 11px; color: var(--text2); }
+    .stars { display: flex; gap: 3px; }
+    .star { font-size: 18px; cursor: pointer; filter: grayscale(1) opacity(0.35); transition: filter 0.1s, transform 0.1s; }
+    .star:hover, .star.on { filter: none; }
+    .star:hover { transform: scale(1.2); }
+    .star-num { font-size: 13px; font-weight: 700; color: var(--yellow); min-width: 18px; text-align: right; }
+
+    /* SCORE SIDEBAR */
+    .score-sidebar { position: sticky; top: 80px; }
+    .score-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 14px; }
+    .score-box h3 { font-size: 13px; font-weight: 600; margin-bottom: 16px; }
+    .big-score { text-align: center; padding: 20px 0; }
+    .big-score .num { font-size: 56px; font-weight: 700; line-height: 1; letter-spacing: -2px; }
+    .big-score .denom { font-size: 20px; color: var(--text2); font-weight: 400; }
+    .big-score .badge { margin-top: 10px; }
+    .radar-wrap { margin-top: 14px; }
+    .form-actions { display: flex; gap: 8px; }
+
+    /* SEARCH ROW */
+    .list-controls { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .search-input { flex: 1; min-width: 200px; padding: 8px 14px; background: var(--card); border: 1px solid var(--border2); border-radius: 8px; color: var(--text); font-size: 13px; font-family: 'Inter', sans-serif; outline: none; }
+    .search-input:focus { border-color: var(--accent); }
+    .filter-select { padding: 8px 12px; background: var(--card); border: 1px solid var(--border2); border-radius: 8px; color: var(--text); font-size: 13px; font-family: 'Inter', sans-serif; outline: none; }
+
+    /* MODAL */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); z-index: 100; display: none; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-overlay.show { display: flex; }
+    .modal { background: var(--card); border: 1px solid var(--border2); border-radius: 14px; padding: 24px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; animation: fadeIn 0.25s ease; }
+    .modal-close { float: right; background: var(--card2); border: 1px solid var(--border); color: var(--text2); width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+    .modal-close:hover { color: var(--text); }
+    .skill-row { margin-bottom: 10px; }
+    .skill-row-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+    .skill-bar { height: 5px; background: var(--card3); border-radius: 4px; overflow: hidden; }
+    .skill-bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
+
+    /* EMPTY */
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--text2); }
+    .empty-state .ei { font-size: 40px; margin-bottom: 12px; }
+    .empty-state h3 { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .empty-state p { font-size: 13px; }
+
+    /* DEPT TAG */
+    .dept-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; background: var(--card3); color: var(--text2); }
+  </style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="sidebar-logo">
+    <h1><span class="logo-dot"></span>PerfView</h1>
+    <p>Performance Management</p>
+  </div>
+  <nav class="nav">
+    <div class="nav-label">Overview</div>
+    <button class="nav-item active" onclick="showSection('dashboard', this)"><span class="nav-icon">📊</span> Dashboard</button>
+    <button class="nav-item" onclick="showSection('reviews', this)"><span class="nav-icon">👥</span> All Reviews</button>
+    <div class="nav-label">Actions</div>
+    <button class="nav-item" onclick="showSection('add', this)"><span class="nav-icon">➕</span> New Review</button>
+    <button class="nav-item" onclick="exportData()"><span class="nav-icon">📥</span> Export CSV</button>
+  </nav>
+  <div class="sidebar-footer">v1.0 · PerfView System</div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title" id="topbarTitle">Dashboard</div>
+      <div class="topbar-sub" id="topbarSub">Overview of all performance reviews</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-outline" onclick="exportData()">📥 Export</button>
+      <button class="btn btn-primary" onclick="showSection('add', null)">+ New Review</button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="section active" id="sec-dashboard">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background:var(--accent-light)">👥</div>
+          <div>
+            <div class="kpi-num" id="kpiTotal">0</div>
+            <div class="kpi-label">Total Reviews</div>
+            <div class="kpi-change" style="color:var(--text2)">All time</div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background:var(--green-light)">⭐</div>
+          <div>
+            <div class="kpi-num" id="kpiAvg">—</div>
+            <div class="kpi-label">Average Score</div>
+            <div class="kpi-change" style="color:var(--green)">out of 5.00</div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background:var(--yellow-light)">🏆</div>
+          <div>
+            <div class="kpi-num" id="kpiTop" style="font-size:16px;margin-top:3px">—</div>
+            <div class="kpi-label">Top Performer</div>
+            <div class="kpi-change" id="kpiTopScore" style="color:var(--yellow)"></div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon" style="background:var(--red-light)">⚠️</div>
+          <div>
+            <div class="kpi-num" id="kpiPoor">0</div>
+            <div class="kpi-label">Needs Improvement</div>
+            <div class="kpi-change" style="color:var(--red)">score below 2.5</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="chart-card wide">
+          <div class="chart-title">Score Distribution by Employee</div>
+          <div class="chart-sub">Overall performance score per employee (sorted by score)</div>
+          <div class="chart-wrap"><canvas id="barChart" height="200"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Performance Breakdown</div>
+          <div class="chart-sub">Distribution by rating category</div>
+          <div class="chart-wrap"><canvas id="pieChart" height="200"></canvas></div>
+        </div>
+        <div class="chart-card wide">
+          <div class="chart-title">Average Score by Department</div>
+          <div class="chart-sub">Which departments are performing best</div>
+          <div class="chart-wrap"><canvas id="deptChart" height="180"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Skill Averages</div>
+          <div class="chart-sub">Average rating across all employees</div>
+          <div class="chart-wrap"><canvas id="radarChart" height="220"></canvas></div>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <div class="table-title">Top 5 Performers</div>
+        </div>
+        <table id="topTable">
+          <thead><tr><th>Employee</th><th>Department</th><th>Score</th><th>Rating</th><th></th></tr></thead>
+          <tbody id="topTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ALL REVIEWS -->
+    <div class="section" id="sec-reviews">
+      <div class="list-controls">
+        <input class="search-input" type="text" id="searchInput" placeholder="Search name, role, department..." oninput="renderReviews()" />
+        <select class="filter-select" id="filterDept" onchange="renderReviews()">
+          <option value="">All Departments</option>
+          <option>Engineering</option><option>Marketing</option><option>Sales</option>
+          <option>HR</option><option>Finance</option><option>Operations</option><option>Design</option>
+        </select>
+        <select class="filter-select" id="filterScore" onchange="renderReviews()">
+          <option value="">All Ratings</option>
+          <option value="excellent">Excellent (4.5+)</option>
+          <option value="good">Good (3.5–4.4)</option>
+          <option value="average">Average (2.5–3.4)</option>
+          <option value="poor">Needs Improvement</option>
+        </select>
+      </div>
+      <div class="table-card">
+        <table>
+          <thead><tr><th>Employee</th><th>Department</th><th>Period</th><th>Score</th><th>Progress</th><th>Rating</th><th>Reviewed</th><th></th></tr></thead>
+          <tbody id="reviewsBody"></tbody>
+        </table>
+        <div id="reviewsEmpty"></div>
+      </div>
+    </div>
+
+    <!-- ADD REVIEW -->
+    <div class="section" id="sec-add">
+      <div class="form-layout">
+        <div>
+          <div class="form-card" style="margin-bottom:14px">
+            <h2>Employee Information</h2>
+            <div class="form-row">
+              <div class="form-group"><label>Full Name *</label><input type="text" id="empName" placeholder="e.g. Rahul Sharma" /></div>
+              <div class="form-group"><label>Employee ID</label><input type="text" id="empId" placeholder="e.g. EMP-001" /></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Department *</label>
+                <select id="empDept" onchange="updateRoles()">
+                  <option value="">— Select Department —</option>
+                  <option>Engineering</option><option>Marketing</option><option>Sales</option>
+                  <option>HR</option><option>Finance</option><option>Operations</option><option>Design</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Role / Designation *</label>
+                <select id="empRole">
+                  <option value="">— Select Department First —</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Review Period</label>
+                <div style="display:flex;gap:8px;align-items:center">
+                  <input type="date" id="periodFrom" style="flex:1;background:var(--card2);border:1px solid var(--border2);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;font-family:Inter,sans-serif;outline:none" />
+                  <span style="color:var(--text2);font-size:12px;white-space:nowrap">to</span>
+                  <input type="date" id="periodTo" style="flex:1;background:var(--card2);border:1px solid var(--border2);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;font-family:Inter,sans-serif;outline:none" />
+                </div>
+              </div>
+              <div class="form-group"><label>Reviewer Name</label><input type="text" id="reviewerName" placeholder="e.g. Manager name" /></div>
+            </div>
+          </div>
+
+          <div class="form-card" style="margin-bottom:14px">
+            <h2>Performance Ratings</h2>
+            <div id="ratingRows"></div>
+          </div>
+
+          <div class="form-card">
+            <h2>Review Notes</h2>
+            <div class="form-group"><label>Overall Comments</label><textarea id="empComments" placeholder="Strengths, achievements, key contributions..."></textarea></div>
+            <div class="form-group"><label>Goals for Next Period</label><textarea id="empGoals" placeholder="Targets and expectations for next review cycle..."></textarea></div>
+            <div class="form-actions">
+              <button class="btn btn-primary" style="flex:1;padding:10px" onclick="saveReview()">Save Review</button>
+              <button class="btn btn-outline" onclick="clearForm()">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SCORE SIDEBAR -->
+        <div class="score-sidebar">
+          <div class="score-box">
+            <h3>Live Score Preview</h3>
+            <div class="big-score">
+              <div class="num" id="previewNum" style="color:var(--accent)">—</div>
+              <div class="denom">/5.00</div>
+              <div id="previewBadge" style="margin-top:10px"></div>
+            </div>
+          </div>
+          <div class="score-box">
+            <h3>Skill Radar</h3>
+            <div class="radar-wrap"><canvas id="formRadar" height="220"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<script>
+
+  const DEPT_ROLES = {
+    Engineering: ['Software Engineer','Senior Engineer','Tech Lead','DevOps Engineer','QA Engineer','Frontend Developer','Backend Developer','Full Stack Developer','Engineering Manager','Architect'],
+    Marketing: ['Marketing Executive','Content Writer','SEO Specialist','Social Media Manager','Brand Manager','Marketing Analyst','Growth Hacker','Campaign Manager','Marketing Head'],
+    Sales: ['Sales Executive','Business Development Executive','Account Manager','Sales Manager','Inside Sales Rep','Sales Analyst','Regional Sales Head','Key Account Manager'],
+    HR: ['HR Executive','HR Manager','Recruiter','Talent Acquisition Specialist','Payroll Specialist','HRBP','Learning & Development','HR Head','People Operations'],
+    Finance: ['Finance Analyst','Accountant','Senior Accountant','Finance Manager','CFO','Accounts Payable','Accounts Receivable','Tax Analyst','Audit Manager'],
+    Operations: ['Operations Executive','Operations Manager','Process Analyst','Supply Chain Manager','Logistics Coordinator','Business Analyst','COO','Project Manager'],
+    Design: ['UI Designer','UX Designer','Graphic Designer','Product Designer','Visual Designer','Design Lead','Creative Director','Motion Designer'],
+  };
+
+  function updateRoles() {
+    const dept = document.getElementById('empDept').value;
+    const roleSelect = document.getElementById('empRole');
+    if (!dept) { roleSelect.innerHTML = '<option value="">— Select Department First —</option>'; return; }
+    const roles = DEPT_ROLES[dept] || [];
+    roleSelect.innerHTML = '<option value="">— Select Role —</option>' + roles.map(r => '<option>' + r + '</option>').join('');
+  }
+
+  const SKILLS = [
+    { key: 'productivity', label: 'Productivity & Output', desc: 'Quality and quantity of work delivered' },
+    { key: 'communication', label: 'Communication', desc: 'Written, verbal and presentation skills' },
+    { key: 'teamwork', label: 'Teamwork & Collaboration', desc: 'Works well with colleagues' },
+    { key: 'initiative', label: 'Initiative & Innovation', desc: 'Takes ownership, brings new ideas' },
+    { key: 'punctuality', label: 'Punctuality & Reliability', desc: 'Meets deadlines, attends on time' },
+    { key: 'technical', label: 'Technical / Job Skills', desc: 'Domain knowledge and technical ability' },
+    { key: 'leadership', label: 'Leadership Potential', desc: 'Guides others, shows leadership' },
+    { key: 'attitude', label: 'Attitude & Professionalism', desc: 'Positive approach, professional conduct' },
+  ];
+
+  const COLORS_AVATAR = ['#6c63ff','#10b981','#f59e0b','#ef4444','#3b82f6','#8b5cf6','#ec4899','#14b8a6'];
+  let reviews = JSON.parse(localStorage.getItem('perfViewPro') || '[]');
+  let ratings = {};
+  let charts = {};
+  let formRadarChart = null;
+
+  function getBadge(s) {
+    if (s >= 4.5) return { label: 'Excellent', cls: 'badge-excellent' };
+    if (s >= 3.5) return { label: 'Good', cls: 'badge-good' };
+    if (s >= 2.5) return { label: 'Average', cls: 'badge-average' };
+    return { label: 'Needs Improvement', cls: 'badge-poor' };
+  }
+
+  function getColor(s) {
+    if (s >= 4.5) return 'var(--green)';
+    if (s >= 3.5) return 'var(--blue)';
+    if (s >= 2.5) return 'var(--yellow)';
+    return 'var(--red)';
+  }
+
+  function initRatings() {
+    ratings = {};
+    SKILLS.forEach(s => ratings[s.key] = 0);
+    document.getElementById('ratingRows').innerHTML = SKILLS.map(s => `
+      <div class="rating-item">
+        <div class="rating-label">
+          <span>${s.label}</span>
+          <small>${s.desc}</small>
+        </div>
+        <div class="stars" id="stars-${s.key}">
+          ${[1,2,3,4,5].map(n => `<span class="star" onclick="setRating('${s.key}',${n})">⭐</span>`).join('')}
+        </div>
+        <div class="star-num" id="val-${s.key}">0</div>
+      </div>
+    `).join('');
+    updatePreview();
+  }
+
+  function setRating(key, val) {
+    ratings[key] = val;
+    document.querySelectorAll(`#stars-${key} .star`).forEach((s, i) => s.classList.toggle('on', i < val));
+    document.getElementById(`val-${key}`).textContent = val;
+    updatePreview();
+  }
+
+  function getAvg() {
+    const vals = Object.values(ratings);
+    return vals.reduce((a,b) => a+b, 0) / SKILLS.length;
+  }
+
+  function updatePreview() {
+    const score = getAvg();
+    const el = document.getElementById('previewNum');
+    const badge = document.getElementById('previewBadge');
+    if (score === 0) { el.textContent = '—'; el.style.color = 'var(--accent)'; badge.innerHTML = ''; }
+    else {
+      el.textContent = score.toFixed(1);
+      el.style.color = getColor(score);
+      const b = getBadge(score);
+      badge.innerHTML = `<span class="badge ${b.cls}">${b.label}</span>`;
+    }
+    renderFormRadar();
+  }
+
+  function renderFormRadar() {
+    const ctx = document.getElementById('formRadar').getContext('2d');
+    if (formRadarChart) formRadarChart.destroy();
+    formRadarChart = new Chart(ctx, {
+      type: 'radar',
+      data: {
+        labels: SKILLS.map(s => s.label.split(' ')[0]),
+        datasets: [{
+          data: SKILLS.map(s => ratings[s.key] || 0),
+          backgroundColor: 'rgba(108,99,255,0.15)',
+          borderColor: '#6c63ff',
+          borderWidth: 2,
+          pointBackgroundColor: '#6c63ff',
+          pointRadius: 3,
+        }]
+      },
+      options: {
+        scales: { r: { min: 0, max: 5, ticks: { stepSize: 1, color: '#5a5a7a', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.06)' }, pointLabels: { color: '#9999b8', font: { size: 10 } }, angleLines: { color: 'rgba(255,255,255,0.06)' } } },
+        plugins: { legend: { display: false } },
+      }
+    });
+  }
+
+  function saveReview() {
+    const name = document.getElementById('empName').value.trim();
+    const role = document.getElementById('empRole').value.trim();
+    if (!name || !role) { alert('Please fill in Employee Name and Role.'); return; }
+    const score = getAvg();
+    if (score === 0) { alert('Please rate at least one skill.'); return; }
+
+    const r = {
+      id: Date.now(),
+      name, empId: document.getElementById('empId').value.trim(),
+      role, dept: document.getElementById('empDept').value,
+      period: (document.getElementById('periodFrom').value && document.getElementById('periodTo').value) ? document.getElementById('periodFrom').value + ' to ' + document.getElementById('periodTo').value : (document.getElementById('periodFrom').value || ''),
+      reviewer: document.getElementById('reviewerName').value.trim(),
+      comments: document.getElementById('empComments').value.trim(),
+      goals: document.getElementById('empGoals').value.trim(),
+      ratings: { ...ratings },
+      score: parseFloat(score.toFixed(2)),
+      date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+      color: COLORS_AVATAR[reviews.length % COLORS_AVATAR.length]
+    };
+
+    reviews.unshift(r);
+    localStorage.setItem('perfViewPro', JSON.stringify(reviews));
+    clearForm();
+    showSection('reviews', null);
+    renderAll();
+  }
+
+  function clearForm() {
+    ['empName','empId','reviewerName','empComments','empGoals','periodFrom','periodTo'].forEach(id => document.getElementById(id).value = ''); document.getElementById('empDept').value = ''; updateRoles();
+    initRatings();
+  }
+
+  function deleteReview(id) {
+    if (!confirm('Delete this review? This cannot be undone.')) return;
+    reviews = reviews.filter(r => r.id !== id);
+    localStorage.setItem('perfViewPro', JSON.stringify(reviews));
+    closeModalDirect();
+    renderAll();
+  }
+
+  function renderAll() {
+    renderDashboard();
+    renderReviews();
+  }
+
+  function renderDashboard() {
+    document.getElementById('kpiTotal').textContent = reviews.length;
+    if (!reviews.length) {
+      ['kpiAvg','kpiTop'].forEach(id => document.getElementById(id).textContent = '—');
+      document.getElementById('kpiPoor').textContent = '0';
+      document.getElementById('kpiTopScore').textContent = '';
+      document.getElementById('topTableBody').innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text2);padding:30px">No reviews yet</td></tr>';
+      ['barChart','pieChart','deptChart','radarChart'].forEach(id => { const ctx = document.getElementById(id); if(ctx) { const c = Chart.getChart(ctx); if(c) c.destroy(); } });
+      return;
+    }
+
+    const avg = reviews.reduce((a,r) => a+r.score,0)/reviews.length;
+    document.getElementById('kpiAvg').textContent = avg.toFixed(2);
+    const top = reviews.reduce((a,b) => a.score>b.score?a:b);
+    document.getElementById('kpiTop').textContent = top.name.split(' ')[0];
+    document.getElementById('kpiTopScore').textContent = top.score + '/5.00';
+    document.getElementById('kpiPoor').textContent = reviews.filter(r=>r.score<2.5).length;
+
+    // Top 5
+    const top5 = [...reviews].sort((a,b)=>b.score-a.score).slice(0,5);
+    document.getElementById('topTableBody').innerHTML = top5.map(r => {
+      const b = getBadge(r.score);
+      const init = r.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+      const pct = (r.score/5)*100;
+      return `<tr>
+        <td><div class="emp-cell"><div class="avatar" style="background:${r.color}22;color:${r.color}">${init}</div><div><div class="emp-cell-name">${r.name}</div><div class="emp-cell-role">${r.role}</div></div></div></td>
+        <td><span class="dept-tag">${r.dept}</span></td>
+        <td><span class="score-pill" style="color:${getColor(r.score)}">${r.score}</span></td>
+        <td><span class="badge ${b.cls}">${b.label}</span></td>
+        <td><button class="action-btn" onclick="openModal(${r.id})">View</button></td>
+      </tr>`;
+    }).join('');
+
+    // Bar chart
+    const sorted = [...reviews].sort((a,b)=>b.score-a.score);
+    renderChart('barChart', {
+      type: 'bar',
+      data: {
+        labels: sorted.map(r => r.name.split(' ')[0]),
+        datasets: [{ data: sorted.map(r=>r.score), backgroundColor: sorted.map(r=>getColor(r.score)+'99'), borderColor: sorted.map(r=>getColor(r.score)), borderWidth: 2, borderRadius: 6 }]
+      },
+      options: { plugins:{legend:{display:false}}, scales:{ y:{min:0,max:5,ticks:{color:'#9999b8',stepSize:1},grid:{color:'rgba(255,255,255,0.05)'}}, x:{ticks:{color:'#9999b8'},grid:{display:false}} }, responsive:true }
+    });
+
+    // Pie chart
+    const counts = { Excellent:0, Good:0, Average:0, 'Needs Improvement':0 };
+    reviews.forEach(r => {
+      const b = getBadge(r.score);
+      counts[b.label]++;
+    });
+    renderChart('pieChart', {
+      type: 'doughnut',
+      data: {
+        labels: Object.keys(counts),
+        datasets: [{ data: Object.values(counts), backgroundColor: ['#10b98166','#3b82f666','#f59e0b66','#ef444466'], borderColor: ['#10b981','#3b82f6','#f59e0b','#ef4444'], borderWidth: 2 }]
+      },
+      options: { plugins:{ legend:{ position:'bottom', labels:{ color:'#9999b8', font:{size:11}, padding:12 } } }, cutout:'65%', responsive:true }
+    });
+
+    // Dept chart
+    const depts = {};
+    reviews.forEach(r => { if(!depts[r.dept]) depts[r.dept]={sum:0,count:0}; depts[r.dept].sum+=r.score; depts[r.dept].count++; });
+    const deptLabels = Object.keys(depts);
+    const deptAvgs = deptLabels.map(d => parseFloat((depts[d].sum/depts[d].count).toFixed(2)));
+    renderChart('deptChart', {
+      type: 'bar',
+      data: {
+        labels: deptLabels,
+        datasets: [{ data: deptAvgs, backgroundColor: '#6c63ff55', borderColor: '#6c63ff', borderWidth: 2, borderRadius: 6 }]
+      },
+      options: { plugins:{legend:{display:false}}, scales:{ y:{min:0,max:5,ticks:{color:'#9999b8'},grid:{color:'rgba(255,255,255,0.05)'}}, x:{ticks:{color:'#9999b8'},grid:{display:false}} }, responsive:true }
+    });
+
+    // Radar
+    const skillAvgs = SKILLS.map(s => {
+      const vals = reviews.map(r => r.ratings[s.key] || 0);
+      return parseFloat((vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2));
+    });
+    renderChart('radarChart', {
+      type: 'radar',
+      data: {
+        labels: SKILLS.map(s=>s.label.split(' ')[0]),
+        datasets: [{ data: skillAvgs, backgroundColor:'rgba(16,185,129,0.15)', borderColor:'#10b981', borderWidth:2, pointBackgroundColor:'#10b981', pointRadius:4 }]
+      },
+      options: { scales:{ r:{ min:0, max:5, ticks:{stepSize:1,color:'#5a5a7a',font:{size:10}}, grid:{color:'rgba(255,255,255,0.06)'}, pointLabels:{color:'#9999b8',font:{size:10}}, angleLines:{color:'rgba(255,255,255,0.06)'} } }, plugins:{legend:{display:false}}, responsive:true }
+    });
+  }
+
+  function renderChart(id, config) {
+    const ctx = document.getElementById(id);
+    if (!ctx) return;
+    const existing = Chart.getChart(ctx);
+    if (existing) existing.destroy();
+    new Chart(ctx, config);
+  }
+
+  function renderReviews() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const dept = document.getElementById('filterDept').value;
+    const sf = document.getElementById('filterScore').value;
+    let f = reviews.filter(r => {
+      const mq = !q || r.name.toLowerCase().includes(q) || r.role.toLowerCase().includes(q) || r.dept.toLowerCase().includes(q);
+      const md = !dept || r.dept === dept;
+      const ms = !sf || (sf==='excellent'&&r.score>=4.5)||(sf==='good'&&r.score>=3.5&&r.score<4.5)||(sf==='average'&&r.score>=2.5&&r.score<3.5)||(sf==='poor'&&r.score<2.5);
+      return mq && md && ms;
+    });
+
+    const tbody = document.getElementById('reviewsBody');
+    const empty = document.getElementById('reviewsEmpty');
+
+    if (!f.length) {
+      tbody.innerHTML = '';
+      empty.innerHTML = `<div class="empty-state"><div class="ei">🔍</div><h3>${reviews.length?'No results found':'No reviews yet'}</h3><p>${reviews.length?'Try different filters':'Click "+ New Review" to add your first review'}</p></div>`;
+      return;
+    }
+
+    empty.innerHTML = '';
+    tbody.innerHTML = f.map(r => {
+      const b = getBadge(r.score);
+      const init = r.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+      const pct = (r.score/5)*100;
+      return `<tr>
+        <td><div class="emp-cell"><div class="avatar" style="background:${r.color}22;color:${r.color}">${init}</div><div><div class="emp-cell-name">${r.name}</div><div class="emp-cell-role">${r.role} ${r.empId?'· '+r.empId:''}</div></div></div></td>
+        <td><span class="dept-tag">${r.dept}</span></td>
+        <td style="color:var(--text2);font-size:12px">${r.period||'—'}</td>
+        <td><span class="score-pill" style="color:${getColor(r.score)};font-weight:700">${r.score}</span></td>
+        <td><div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%;background:${getColor(r.score)}"></div></div></td>
+        <td><span class="badge ${b.cls}">${b.label}</span></td>
+        <td style="color:var(--text2);font-size:12px">${r.date}</td>
+        <td><div style="display:flex;gap:6px"><button class="action-btn" onclick="openModal(${r.id})">View</button><button class="action-btn del" onclick="deleteReview(${r.id})">Delete</button></div></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function openModal(id) {
+    const r = reviews.find(r=>r.id===id);
+    if (!r) return;
+    const b = getBadge(r.score);
+    const init = r.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    document.getElementById('modalContent').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="avatar" style="width:44px;height:44px;font-size:16px;border-radius:10px;background:${r.color}22;color:${r.color}">${init}</div>
+          <div><div style="font-size:16px;font-weight:600">${r.name}</div><div style="font-size:12px;color:var(--text2)">${r.role} · ${r.dept}</div></div>
+        </div>
+        <button class="modal-close" onclick="closeModalDirect()">✕</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;background:var(--card2);border-radius:10px;padding:16px;margin-bottom:18px">
+        <div style="font-size:40px;font-weight:700;color:${getColor(r.score)};letter-spacing:-1px">${r.score}</div>
+        <div><div style="font-size:12px;color:var(--text2)">Overall Score / 5.00</div><span class="badge ${b.cls}" style="margin-top:6px;display:inline-block">${b.label}</span>${r.period?`<div style="font-size:11px;color:var(--text2);margin-top:4px">Period: ${r.period}</div>`:''}</div>
+      </div>
+      <div style="margin-bottom:18px">
+        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:var(--text2);margin-bottom:12px">Skill Breakdown</div>
+        ${SKILLS.map(s => {
+          const v = r.ratings[s.key]||0;
+          const c = v>=4?'var(--green)':v>=3?'var(--blue)':v>=2?'var(--yellow)':'var(--red)';
+          return `<div class="skill-row">
+            <div class="skill-row-top"><span>${s.label}</span><span style="color:${c};font-weight:600">${v}/5</span></div>
+            <div class="skill-bar"><div class="skill-bar-fill" style="width:${v*20}%;background:${c}"></div></div>
+          </div>`;
+        }).join('')}
+      </div>
+      ${r.comments?`<div style="margin-bottom:14px"><div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:var(--text2);margin-bottom:8px">Comments</div><div style="background:var(--card2);border-radius:8px;padding:12px;font-size:13px;line-height:1.6;color:var(--text)">${r.comments}</div></div>`:''}
+      ${r.goals?`<div style="margin-bottom:14px"><div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:var(--text2);margin-bottom:8px">Goals for Next Period</div><div style="background:var(--card2);border-radius:8px;padding:12px;font-size:13px;line-height:1.6;color:var(--text)">${r.goals}</div></div>`:''}
+      <div style="font-size:11px;color:var(--text2);margin-bottom:14px">Reviewed on ${r.date}${r.reviewer?' by '+r.reviewer:''}</div>
+      <button class="btn btn-outline" style="width:100%;color:var(--red);border-color:rgba(239,68,68,0.3)" onclick="deleteReview(${r.id})">Delete Review</button>
+    `;
+    document.getElementById('modalOverlay').classList.add('show');
+  }
+
+  function closeModal(e) { if(e.target===document.getElementById('modalOverlay')) closeModalDirect(); }
+  function closeModalDirect() { document.getElementById('modalOverlay').classList.remove('show'); }
+
+  function showSection(name, btn) {
+    document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+    document.getElementById('sec-'+name).classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    else {
+      const idx = ['dashboard','reviews','add'].indexOf(name);
+      if(idx>=0) document.querySelectorAll('.nav-item')[idx].classList.add('active');
+    }
+    const titles = { dashboard:['Dashboard','Overview of all performance reviews'], reviews:['All Reviews','Search, filter and manage employee reviews'], add:['New Review','Create a new employee performance review'] };
+    if(titles[name]) { document.getElementById('topbarTitle').textContent=titles[name][0]; document.getElementById('topbarSub').textContent=titles[name][1]; }
+    if(name==='add') initRatings();
+  }
+
+  function exportData() {
+    if (!reviews.length) { alert('No reviews to export!'); return; }
+    const rows = [['Name','ID','Role','Department','Score','Rating','Period','Reviewer','Date']];
+    reviews.forEach(r => rows.push([r.name, r.empId, r.role, r.dept, r.score, getBadge(r.score).label, r.period, r.reviewer, r.date]));
+    const csv = rows.map(r=>r.map(v=>`"${v||''}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = 'data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+    a.download = 'performance_reviews.csv';
+    a.click();
+  }
+
+  initRatings();
+  renderAll();
+</script>
+</body>
+</html>
